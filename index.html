@@ -5030,7 +5030,8 @@ function findBostonBuildingByShorthand(token) {
 }
 
 function resolveQuoteApartment(query) {
-  const q = (query || "").trim();
+  // Ignore filler words so "176 apt 4" / "176 Apt. 4" / "176 #4" read like "176 4".
+  const q = (query || "").replace(/#|\b(apartment|apt|unit)\b\.?/gi, " ").replace(/\s+/g, " ").trim();
   if (!q) return null;
   const qUpper = q.toUpperCase();
 
@@ -5104,10 +5105,27 @@ function resolveQuoteApartment(query) {
     // by building (some anchor on the "R" room), so this checks both rather
     // than assuming — any member's groupId resolves the same whole-apartment
     // group either way.
+    // Bare floor number ("176 4" / "176 apt 4"): the whole apartment on that
+    // floor, when the building has exactly one apartment on it (e.g. the 4BR
+    // buildings, 176 Bleecker Street and 133 West 3rd Street).
+    if (/^\d$/.test(roomPart)) {
+      const anchors = [...new Set(UNITS.filter(u => u.building === building && u.groupId && u.groupId.split("|")[1].charAt(0) === roomPart).map(u => u.groupId))];
+      if (anchors.length === 1) {
+        const pair = anchors[0].split("|")[1].replace(/[LR]$/i, "").replace(/\s+/g, "");
+        const m2 = UNITS.find(u => u.building === building && u.groupId === anchors[0]);
+        if (m2) return { isGroup: false, building, room: roomPart, category: m2.category, unit: m2, isPairDefault: true, isBoston: false };   // whole apartment on that floor, shown as "Apt 4"
+      }
+    }
     if (/^[A-Z0-9]{2,3}$/.test(roomPart)) {
       const member = UNITS.find(u => u.building === building && u.groupId &&
         (noSp(u.room) === roomPart + "L" || noSp(u.room) === roomPart + "R"));
       if (member) {
+        // In the 4-bedroom buildings (176 Bleecker, 133 West 3rd) "4F" / "4R" is the front / rear
+        // 2-bedroom half of the floor; the bare floor number ("4") is the whole 4-bedroom.
+        if (member.category === "private4br" && /[FR]$/.test(roomPart)) {
+          const halfRooms = UNITS.filter(u => u.building === building && u.groupId === member.groupId && noSp(u.room).startsWith(roomPart)).map(u => u.room);
+          if (halfRooms.length === 2) return { isGroup: false, building, room: roomPart, category: member.category, unit: member, isPairDefault: true, halfRooms, isBoston: false };
+        }
         return { isGroup: false, building, room: roomPart, category: member.category, unit: member, isPairDefault: true, isBoston: false };
       }
     }
@@ -5278,9 +5296,16 @@ function buildNyUnitQuoteResult(target, moveInStr, moveOutStr, videoLink, infoPa
   // both bedrooms' rates summed (getGroupFullUpfrontRate) — not just the
   // anchor room's own individual rate. An individual room query ("3RL"/
   // "3RR") still uses just that one room's own rate.
-  const r3Raw = target.isPairDefault && target.unit && target.unit.groupId
-    ? getGroupFullUpfrontRate(target.building, target.unit.groupId, season || "fall")
-    : getFullUpfrontRate(target.building, rateRoom, season || "fall");
+  let r3Raw;
+  if (target.halfRooms) {
+    // Front ("4F") or rear ("4R") half of a 4-bedroom floor: the two bedrooms' rates added together.
+    const rv = target.halfRooms.map(r => getFullUpfrontRate(target.building, r, season || "fall"));
+    r3Raw = rv.every(v => v && !isNaN(v) && v > 0) ? rv[0] + rv[1] : NaN;
+  } else {
+    r3Raw = target.isPairDefault && target.unit && target.unit.groupId
+      ? getGroupFullUpfrontRate(target.building, target.unit.groupId, season || "fall")
+      : getFullUpfrontRate(target.building, rateRoom, season || "fall");
+  }
   const hasRate = !(!r3Raw || isNaN(r3Raw));
   const r3 = hasRate ? r3Raw : null;
   // Summer only has 2 tiers on the Rate Sheet (Monthly, Full Upfront) — no
@@ -5289,7 +5314,7 @@ function buildNyUnitQuoteResult(target, moveInStr, moveOutStr, videoLink, infoPa
   const r1 = hasRate ? r3Raw + 500 : null;
 
   const neighborhood = NY_BUILDING_NEIGHBORHOOD[target.building] || "";
-  const categoryLabel = bedroomSide
+  const categoryLabel = target.halfRooms ? "2-Bedroom" : bedroomSide
     ? (NY_QUOTE_PRIVATE_ROOM_LABELS[target.category] || NY_QUOTE_CATEGORY_LABELS[target.category] || CATEGORY_LABELS[target.category] || target.category)
     : (NY_QUOTE_CATEGORY_LABELS[target.category] || CATEGORY_LABELS[target.category] || target.category);
   const title = `${neighborhood ? neighborhood + " " : ""}${categoryLabel} Apartment @ ${target.building}`;
