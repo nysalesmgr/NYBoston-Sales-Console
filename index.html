@@ -1832,6 +1832,7 @@ function teamSyncRefreshUI() {
   _ts.deferred = false;
   const open = Array.from(document.querySelectorAll("#rateCardsWrap .rate-card.expanded")).map(c => c.id);
   try { loadRateSheet(); } catch (e) {}
+  try { scheduleBrokerPush(); } catch (e) {}   // changes from teammates / one-time rate loads also go to the broker sheets
   open.forEach(id => {
     const c = document.getElementById(id);
     if (c) { c.classList.add("expanded"); const b = c.querySelector(".rate-card-header"); if (b) b.setAttribute("aria-expanded", "true"); }
@@ -5543,6 +5544,7 @@ window.addEventListener("DOMContentLoaded", function() {
   updateBaseRateDisplay();
   updateInternalPanel();
   updateOccupancyBadges();
+  scheduleBrokerPush();   // publish anything the one-time rate updates changed
   teamSyncStart();
 });
 </script>
