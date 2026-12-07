@@ -3705,6 +3705,27 @@ Total Amount Due: ${money(due)} (Due upon signing the Licence Agreement)`;
   return summary+"\n"+bd;
 }
 
+// Apartment details for the top of a recap: the Apartment Details quote, cut off
+// before its "RENTAL RATES" section (the recap has its own rates and breakdown).
+function recapApartmentDetails(target, moveIn, moveOut, isSummer) {
+  try {
+    let t = target;
+    if (!target.isBoston && target.isGroup) {
+      // NY whole apartment: quote it the way "176 4" / "143 3F" does.
+      const anchor = target.groupId.split("|")[1];
+      const unit = UNITS.find(u => u.building === target.building && u.room === anchor);
+      const pair = anchor.replace(/[LR]$/i, "").replace(/\s+/g, "");
+      const room = target.category === "private4br" ? ((pair.match(/\d/) || [pair])[0]) : pair;
+      t = { isGroup: false, building: target.building, room, category: target.category, unit, isPairDefault: true, isBoston: false };
+    }
+    const { video, infoPack } = getQuoteLinks(t);
+    const result = buildUnitQuoteResult(t, formatDisplay(moveIn), formatDisplay(moveOut), video, infoPack, isSummer ? "summer" : "fall");
+    if (!result || result.error || !result.text) return "";
+    const idx = result.text.indexOf("RENTAL RATES");
+    return idx > 0 ? result.text.slice(0, idx).trimEnd() : "";
+  } catch (e) { return ""; }
+}
+
 // ── AUTO-GENERATE ─────────────────────────────────────────────
 function autoGenerate() {
   // internal-only lookups (never leak into outputs[1..3] copy-paste text)
@@ -3769,9 +3790,13 @@ function autoGenerate() {
     if (bedroomMatch) headerSuffix = " — Entire " + bedroomMatch[1] + " Bedroom Apartment";
   }
 
-  outputs[1]=buildFull(moveIn,moveOut,r1,r2,r3,bankFee,dep1,clean,1,isSummer,headerSuffix);
-  outputs[2]=buildFull(moveIn,moveOut,r1,r2,r3,bankFee,dep2,clean,2,isSummer,headerSuffix);
-  outputs[3]=buildFull(moveIn,moveOut,r1,r2,r3,bankFee,dep3,clean,3,isSummer,headerSuffix);
+  // The apartment details (title, Apt line, dates, links, features, services) come first,
+  // exactly as in the Apartment Details tab, then the rates and pricing breakdown.
+  const aptDetails = recapApartmentDetails(target, moveIn, moveOut, isSummer);
+  const withDetails = t => aptDetails ? aptDetails + "\n\n" + t : t;
+  outputs[1]=withDetails(buildFull(moveIn,moveOut,r1,r2,r3,bankFee,dep1,clean,1,isSummer,headerSuffix));
+  outputs[2]=withDetails(buildFull(moveIn,moveOut,r1,r2,r3,bankFee,dep2,clean,2,isSummer,headerSuffix));
+  outputs[3]=withDetails(buildFull(moveIn,moveOut,r1,r2,r3,bankFee,dep3,clean,3,isSummer,headerSuffix));
 
   const t1=Math.round((buildBreakdown(moveIn,moveOut,r1).total+bankFee+dep1)*100)/100;
   const t3=Math.round((buildBreakdown(moveIn,moveOut,r3).total+bankFee+dep3)*100)/100;
@@ -3820,7 +3845,7 @@ function escHtml(s){ return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace
 // OPTION n — Pricing breakdown). Applied to the on-screen html and to the
 // text/html flavor of the clipboard; the plain-text flavor stays unmarked.
 function boldRecapHeadings(escapedText) {
-  return escapedText.replace(/^(RENTAL RATES[^\n]*|OPTION \d[^\n]*)$/gm, "<strong>$1</strong>");
+  return escapedText.replace(/^(RENTAL RATES[^\n]*|OPTION \d[^\n]*|Building &amp; unit features|Included Services|[^\n]+ @ [^\n]+)$/gm, "<strong>$1</strong>");
 }
 
 function copyText() {
