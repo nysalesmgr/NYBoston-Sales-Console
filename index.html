@@ -1259,13 +1259,15 @@ function updateCleaningFee() {
       if (target.category === "private3br") feeVal = 300;
       else if (target.category === "private4br") feeVal = 500;
     }
+    // A single NY private bedroom (not the whole apartment): $125 Summer / $225 Fall.
+    if (!target.isGroup && PRIVATE_ROOM_CATEGORIES.has(target.category)) feeVal = type === "summer" ? 125 : 225;
     document.getElementById("cleaning").value = feeVal;
     document.getElementById("bookingTypeRow").style.display = "block";
     const tag = document.getElementById("bookingTag");
     tag.textContent = type==="summer" ? "☀ Summer booking" : "🍂 Fall / Academic Year";
     tag.className = "booking-tag "+(type==="summer"?"tag-summer":"tag-fall");
   } else {
-    document.getElementById("cleaning").value = fees.fall;
+    document.getElementById("cleaning").value = (!target.isGroup && PRIVATE_ROOM_CATEGORIES.has(target.category)) ? 225 : fees.fall;
   }
 }
 
@@ -3722,7 +3724,9 @@ function recapApartmentDetails(target, moveIn, moveOut, isSummer) {
     const result = buildUnitQuoteResult(t, formatDisplay(moveIn), formatDisplay(moveOut), video, infoPack, isSummer ? "summer" : "fall");
     if (!result || result.error || !result.text) return "";
     const idx = result.text.indexOf("RENTAL RATES");
-    return idx > 0 ? result.text.slice(0, idx).trimEnd() : "";
+    if (idx <= 0) return "";
+    // Recap wording: separate Move in / Move out lines instead of "Available from … to …".
+    return result.text.slice(0, idx).trimEnd().replace(/^- Available from (.+?) to (.+?) (\(Extensions[^\n]*\))$/m, "- Move in: $1\n- Move out: $2 $3");
   } catch (e) { return ""; }
 }
 
@@ -3775,7 +3779,7 @@ function autoGenerate() {
   const bucket = FEE_BUCKET[target.category];
   const bankFee = target.isGroup ? 30 : 15;
   document.getElementById("bankFee").value = bankFee;
-  const defaultCleaningFee = target.isBoston ? bostonCleaningFee(target) : CLEANING_FEES_BY_BUCKET[bucket].fall;
+  const defaultCleaningFee = target.isBoston ? bostonCleaningFee(target) : (!target.isGroup && PRIVATE_ROOM_CATEGORIES.has(target.category)) ? (isSummer ? 125 : 225) : CLEANING_FEES_BY_BUCKET[bucket][isSummer ? "summer" : "fall"];
   const clean = parseFloat(document.getElementById("cleaning").value)||defaultCleaningFee;
   const dep1=r1, dep2=r2, dep3=r3;
 
@@ -5455,12 +5459,13 @@ function buildUnitQuoteResult(target, moveInStr, moveOutStr, videoLink, infoPack
 
   // 922 Mass Ave 101 is sent without the video / info pack line.
   const noLinks = !target.isGroup && target.building === "922 Mass Ave" && target.room === "101";
+  // The "04" stack (104 / 204 / 304 / 404) is sent without the street-noise line.
+  const noNoiseLine = target.building === "922 Mass Ave" && unitCode === "04";
   const body = (video, info, bold) => { const B = bold ? (t => `<strong>${t}</strong>`) : (t => t); return `${B(title + " @ " + target.building)}
 - Apt ${aptNumber} (${sideLabel}Located on the ${floorLabel} Floor)
 - Available from ${moveInStr} to ${moveOutStr} (Extensions would be subject to availability & prevailing market rates)
 ${noLinks ? "" : `- You may view the pre-recorded apartment tour video ${video} & the information pack ${info}
-`}- Please note that this building is located with nearby bar, which may result in street noise and nightlife music.
-
+`}${noNoiseLine ? "" : "- Please note that this building is located with nearby bar, which may result in street noise and nightlife music.\n"}
 ${B("Building & unit features")}
 - This building has an elevator
 - In unit washer and dryer
