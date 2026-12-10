@@ -1065,6 +1065,7 @@ const CLEANING_FEES_BY_BUCKET = {
   twobed:    { summer: 250, fall: 450 },
 };
 
+let _recapAdd1 = 500, _recapAdd2 = 200;   // Fall add-ons for the current recap (per bedroom for NY groups)
 let generated = false;
 let selectedOption = 0;
 let outputs = { 1:"", 2:"", 3:"" };
@@ -2221,6 +2222,20 @@ function getGroupFullUpfrontRate(building, groupId, season) {
   return allSet ? sum : NaN;
 }
 
+// NY Fall add-ons (+$500 monthly / +$200 two instalments) are charged PER BEDROOM,
+// so a whole or half apartment adds them once for each bedroom in the quote.
+// (Boston is unchanged: flat add-on.)
+function nyBedCount(target) {
+  if (!target || target.isBoston) return 1;
+  if (target.halfRooms) return target.halfRooms.length;
+  if (target.isGroup && target.rooms) return target.rooms.length;
+  if (target.isPairDefault && target.unit && target.unit.groupId) {
+    const g = getGroupsForBuilding(target.building).find(gr => gr.groupId === target.unit.groupId);
+    return g ? g.rooms.length : 1;
+  }
+  return 1;
+}
+
 // NY Summer: the monthly option (Option 1) is the full-upfront rate + 6%, always
 // rounded UP to the next $100 (e.g. 3,400 -> 3,604 -> 3,700). Integer maths so
 // 5,000 gives exactly 5,300, not 5,400.
@@ -2258,10 +2273,10 @@ function recomputeGroupAutoOptions(season, slug, g) {
   const hasFull = full && !isNaN(full) && full > 0;
   disp.textContent = hasFull ? money(full) : "—";
   const opt1 = document.getElementById("rate_group_opt1_"+season+"_"+slug+"_"+gSlug);
-  if (opt1) opt1.value = hasFull ? (season === "summer" ? summerMonthlyRate(full) : full+500) : "";
+  if (opt1) opt1.value = hasFull ? (season === "summer" ? summerMonthlyRate(full) : full+500*g.rooms.length) : "";
   if (season === "fall") {
     const opt2 = document.getElementById("rate_group_opt2_fall_"+slug+"_"+gSlug);
-    if (opt2) opt2.value = hasFull ? full+200 : "";
+    if (opt2) opt2.value = hasFull ? full+200*g.rooms.length : "";
   }
 }
 
@@ -3559,8 +3574,9 @@ function updateInternalPanel() {
     // (full upfront), Option 2 = +$200, Option 1 = +$500. Summer (NY only)
     // has no 2-instalment option, so Full Upfront is labelled "Option 2".
     const isSummer = target.isBoston ? false : detectBookingType(moveIn, moveOut) === "summer";
-    const rows = [["Option 1 (Monthly)", isSummer ? summerMonthlyRate(sellingRate) : sellingRate + 500]];
-    if (!isSummer) rows.push(["Option 2 (2 instalments)", sellingRate + 200]);
+    const nBed = nyBedCount(target);
+    const rows = [["Option 1 (Monthly)", isSummer ? summerMonthlyRate(sellingRate) : sellingRate + 500 * nBed]];
+    if (!isSummer) rows.push(["Option 2 (2 instalments)", sellingRate + 200 * nBed]);
     rows.push([isSummer ? "Option 2 (Full upfront)" : "Option 3 (Full upfront)", sellingRate]);
     commEl.innerHTML = rows.map(([label, rate]) =>
       `<div style="display:flex;justify-content:space-between;gap:16px;font-size:14px;"><span style="font-weight:500;">${label}</span><span>${money(calculateCommission(rate, pct, months, utilitiesFee))}</span></div>`
@@ -3764,7 +3780,9 @@ function autoGenerate() {
     [1,2,3].forEach(i=>{ const b=document.getElementById("obtn"+i); if (b) b.className="opt-btn"; });
     return;
   }
-  const r2=r3+200, r1=isSummer ? summerMonthlyRate(r3) : r3+500;
+  const nBed = nyBedCount(target);
+  _recapAdd1 = 500 * nBed; _recapAdd2 = 200 * nBed;
+  const r2=r3+_recapAdd2, r1=isSummer ? summerMonthlyRate(r3) : r3+_recapAdd1;
 
   document.getElementById("rate1").value = r1;
   document.getElementById("rate2").value = r2;
@@ -3834,7 +3852,7 @@ function pickOption(n) {
   [1,2,3].forEach(i=>{ document.getElementById("obtn"+i).className="opt-btn"+(i===n?" sel-"+i:""); });
   const r3=currentSellingRate||0;
   const isSummerNow = document.getElementById("obtn2").style.display === "none";
-  document.getElementById("deposit").value = n===1?(isSummerNow ? summerMonthlyRate(r3) : r3+500):n===2?r3+200:r3;
+  document.getElementById("deposit").value = n===1?(isSummerNow ? summerMonthlyRate(r3) : r3+_recapAdd1):n===2?r3+_recapAdd2:r3;
   const labels={1:"Option 1 — Monthly debit",2:"Option 2 — 2 instalments",3: isSummerNow ? "Option 2 — Full upfront" : "Option 3 — Full upfront"};
   document.getElementById("outputMeta").innerHTML=`<strong>${labels[n]}</strong> selected`;
   const rendered=boldRecapHeadings(escHtml(outputs[n]));
@@ -5344,8 +5362,9 @@ function buildNyUnitQuoteResult(target, moveInStr, moveOutStr, videoLink, infoPa
   const r3 = hasRate ? r3Raw : null;
   // Summer only has 2 tiers on the Rate Sheet (Monthly, Full Upfront) — no
   // 2-installments middle option like Fall has.
-  const r2 = (hasRate && !isSummer) ? r3Raw + 200 : null;
-  const r1 = hasRate ? (isSummer ? summerMonthlyRate(r3Raw) : r3Raw + 500) : null;
+  const nBedQ = nyBedCount(target);
+  const r2 = (hasRate && !isSummer) ? r3Raw + 200 * nBedQ : null;
+  const r1 = hasRate ? (isSummer ? summerMonthlyRate(r3Raw) : r3Raw + 500 * nBedQ) : null;
 
   const neighborhood = NY_BUILDING_NEIGHBORHOOD[target.building] || "";
   const categoryLabel = target.halfRooms ? "2-Bedroom" : bedroomSide
