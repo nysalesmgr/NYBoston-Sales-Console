@@ -3867,7 +3867,10 @@ function escHtml(s){ return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace
 // OPTION n — Pricing breakdown). Applied to the on-screen html and to the
 // text/html flavor of the clipboard; the plain-text flavor stays unmarked.
 function boldRecapHeadings(escapedText) {
-  return escapedText.replace(/^(RENTAL RATES[^\n]*|OPTION \d[^\n]*|Building &amp; unit features|Included Services|[^\n]+ @ [^\n]+)$/gm, "<strong>$1</strong>");
+  return escapedText
+    .replace(/^(RENTAL RATES[^\n]*|OPTION \d[^\n]*|Building &amp; unit features|Included Services|[^\n]+ @ [^\n]+)$/gm, "<strong>$1</strong>")
+    // "HERE (https://…)" becomes a clickable HERE (rich copy / on-screen); the plain-text copy keeps the full URL.
+    .replace(/HERE \((https?:\/\/[^)\s]+)\)/g, '<a href="$1" target="_blank" rel="noopener">HERE</a>');
 }
 
 function copyText() {
