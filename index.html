@@ -3618,6 +3618,15 @@ function buildBreakdown(moveIn, moveOut, rate) {
   return {lines, total:Math.round(total*100)/100};
 }
 
+// NY recaps: standard reminders that follow the rate options.
+const NY_RECAP_NOTICE = `Please confirm all details above are correct as a $100 Admin fee is payable on any changes/ alteration requests (e.g date changes)  once the license agreement and invoice has been issued. Also, please note that we can only issue one licensee agreement at a time.
+
+Just a gentle reminder that you would not be allowed to move in without us receiving the payment due and any unutilized nights on the lease is non refundable.
+
+All bookings are non refundable and non cancellable.
+
+You can refer to this for common FAQs (https://canva.link/8i1b1xp1hcl68ce) and do let us know if you have any further questions. Thank you!`;
+
 function optionSummaryBlock(r1,r2,r3,chosenOpt,isSummer,headerSuffix) {
   const mark = n => n===chosenOpt ? " ✔ (selected)" : "";
   const opt3label = isSummer ? "OPTION 2" : "OPTION 3";
@@ -3642,8 +3651,8 @@ ${opt3label}${opt3mark}
   return block;
 }
 
-function buildFull(moveIn, moveOut, r1, r2, r3, bankFee, dep, clean, chosenOpt, isSummer, headerSuffix) {
-  const summary = optionSummaryBlock(r1,r2,r3,chosenOpt,isSummer,headerSuffix);
+function buildFull(moveIn, moveOut, r1, r2, r3, bankFee, dep, clean, chosenOpt, isSummer, headerSuffix, notice) {
+  const summary = optionSummaryBlock(r1,r2,r3,chosenOpt,isSummer,headerSuffix) + (notice ? "\n\n" + notice : "");
   const opt3label = isSummer ? "OPTION 2" : "OPTION 3";
   let bd = "";
 
@@ -3816,9 +3825,9 @@ function autoGenerate() {
   // exactly as in the Apartment Details tab, then the rates and pricing breakdown.
   const aptDetails = recapApartmentDetails(target, moveIn, moveOut, isSummer);
   const withDetails = t => aptDetails ? aptDetails + "\n\n" + t : t;
-  outputs[1]=withDetails(buildFull(moveIn,moveOut,r1,r2,r3,bankFee,dep1,clean,1,isSummer,headerSuffix));
-  outputs[2]=withDetails(buildFull(moveIn,moveOut,r1,r2,r3,bankFee,dep2,clean,2,isSummer,headerSuffix));
-  outputs[3]=withDetails(buildFull(moveIn,moveOut,r1,r2,r3,bankFee,dep3,clean,3,isSummer,headerSuffix));
+  outputs[1]=withDetails(buildFull(moveIn,moveOut,r1,r2,r3,bankFee,dep1,clean,1,isSummer,headerSuffix,target.isBoston ? "" : NY_RECAP_NOTICE));
+  outputs[2]=withDetails(buildFull(moveIn,moveOut,r1,r2,r3,bankFee,dep2,clean,2,isSummer,headerSuffix,target.isBoston ? "" : NY_RECAP_NOTICE));
+  outputs[3]=withDetails(buildFull(moveIn,moveOut,r1,r2,r3,bankFee,dep3,clean,3,isSummer,headerSuffix,target.isBoston ? "" : NY_RECAP_NOTICE));
 
   const t1=Math.round((buildBreakdown(moveIn,moveOut,r1).total+bankFee+dep1)*100)/100;
   const t3=Math.round((buildBreakdown(moveIn,moveOut,r3).total+bankFee+dep3)*100)/100;
@@ -3870,7 +3879,8 @@ function boldRecapHeadings(escapedText) {
   return escapedText
     .replace(/^(RENTAL RATES[^\n]*|OPTION \d[^\n]*|Building &amp; unit features|Included Services|[^\n]+ @ [^\n]+)$/gm, "<strong>$1</strong>")
     // "HERE (https://…)" becomes a clickable HERE (rich copy / on-screen); the plain-text copy keeps the full URL.
-    .replace(/HERE \((https?:\/\/[^)\s]+)\)/g, '<a href="$1" target="_blank" rel="noopener">HERE</a>');
+    .replace(/HERE \((https?:\/\/[^)\s]+)\)/g, '<a href="$1" target="_blank" rel="noopener">HERE</a>')
+    .replace(/common FAQs \((https?:\/\/[^)\s]+)\)/g, '<a href="$1" target="_blank" rel="noopener">common FAQs</a>');
 }
 
 function copyText() {
