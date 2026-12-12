@@ -3618,7 +3618,7 @@ function buildBreakdown(moveIn, moveOut, rate) {
   return {lines, total:Math.round(total*100)/100};
 }
 
-// NY recaps: standard reminders that follow the rate options.
+// NY recaps: standard reminders, placed at the end after the pricing breakdown.
 const NY_RECAP_NOTICE = `Please confirm all details above are correct as a $100 Admin fee is payable on any changes/ alteration requests (e.g date changes)  once the license agreement and invoice has been issued. Also, please note that we can only issue one licensee agreement at a time.
 
 Just a gentle reminder that you would not be allowed to move in without us receiving the payment due and any unutilized nights on the lease is non refundable.
@@ -3652,7 +3652,7 @@ ${opt3label}${opt3mark}
 }
 
 function buildFull(moveIn, moveOut, r1, r2, r3, bankFee, dep, clean, chosenOpt, isSummer, headerSuffix, notice) {
-  const summary = optionSummaryBlock(r1,r2,r3,chosenOpt,isSummer,headerSuffix) + (notice ? "\n\n" + notice : "");
+  const summary = optionSummaryBlock(r1,r2,r3,chosenOpt,isSummer,headerSuffix);
   const opt3label = isSummer ? "OPTION 2" : "OPTION 3";
   let bd = "";
 
@@ -3729,7 +3729,8 @@ ${lines.map(l=>"• "+l.label+" : "+money(l.amount)).join("\n")}
 Total Amount Due: ${money(due)} (Due upon signing the Licence Agreement)`;
   }
 
-  return summary+"\n"+bd;
+  // NY reminders go at the very end, after the pricing breakdown.
+  return summary+"\n"+bd+(notice ? "\n\n"+notice : "");
 }
 
 // Apartment details for the top of a recap: the Apartment Details quote, cut off
