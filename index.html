@@ -3878,7 +3878,7 @@ function escHtml(s){ return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace
 // text/html flavor of the clipboard; the plain-text flavor stays unmarked.
 function boldRecapHeadings(escapedText) {
   return escapedText
-    .replace(/^(RENTAL RATES[^\n]*|OPTION \d[^\n]*|Building &amp; unit features|Included Services|[^\n]+ @ [^\n]+)$/gm, "<strong>$1</strong>")
+    .replace(/^(RENTAL RATES[^\n]*|OPTION \d[^\n]*|Building &amp; unit features|Rate Inclusions|[^\n]+ @ [^\n]+)$/gm, "<strong>$1</strong>")
     // "HERE (https://…)" becomes a clickable HERE (rich copy / on-screen); the plain-text copy keeps the full URL.
     .replace(/HERE \((https?:\/\/[^)\s]+)\)/g, '<a href="$1" target="_blank" rel="noopener">HERE</a>')
     .replace(/common FAQs \((https?:\/\/[^)\s]+)\)/g, '<a href="$1" target="_blank" rel="noopener">common FAQs</a>');
@@ -5444,11 +5444,14 @@ ${aptLine}
 - Available from ${moveInStr} to ${moveOutStr} (Extensions would be subject to availability & prevailing market rates)
 - You may view the pre-recorded apartment tour video ${video} & the information pack ${info}
 
+${B("Rate Inclusions")}
+- Rate is inclusive of utilities (water, gas and electricity)
+- Complimentary Wi-Fi
+- Complimentary once-a-month housekeeping service
+- Fully furnished, with basic amenities such as bedding and kitchen utensils
+
 ${B("Building & unit features")}
 ${featureLines.join("\n")}
-
-${B("Included Services")}
-- Complimentary internet and once a month housekeeping service
 
 
 ${B("RENTAL RATES")}
@@ -5499,15 +5502,18 @@ function buildUnitQuoteResult(target, moveInStr, moveOutStr, videoLink, infoPack
 - Available from ${moveInStr} to ${moveOutStr} (Extensions would be subject to availability & prevailing market rates)
 ${noLinks ? "" : `- You may view the pre-recorded apartment tour video ${video} & the information pack ${info}
 `}${noNoiseLine ? "" : "- Please note that this building is located with nearby bar, which may result in street noise and nightlife music.\n"}
+${B("Rate Inclusions")}
+- Rate is inclusive of utilities (water, gas and electricity)
+- Complimentary Wi-Fi
+- Complimentary once-a-month housekeeping service
+- Fully furnished, with basic amenities such as bedding and kitchen utensils
+
 ${B("Building & unit features")}
 - This building has an elevator
 - In unit washer and dryer
 - Dishwasher
 - ${microwaveLine}
 - Smart Lock system accessible through a compatible smartphone
-
-${B("Included Services")}
-- Complimentary internet and once a month housekeeping service
 
 
 ${B("RENTAL RATES")}
