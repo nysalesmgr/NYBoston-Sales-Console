@@ -1889,6 +1889,7 @@ async function teamSyncInit() {
       } else {
         tsApplyToLocal(rv.data); tsWriteBase(rv.data); _ts.ver = rv.ver;
         try { localStorage.setItem("hc_mig_excel_rates_20261202b", "1"); } catch (e) {}   // joined the team: skip the one-time Excel load
+        try { localStorage.setItem("hc_mig_fall_rates_20261223", "1"); } catch (e) {}
         teamSyncRefreshUI();
       }
     } else {
@@ -3340,6 +3341,43 @@ function loadRateSheet() {
   loadRoomStatus();
   loadGenderStore();
   loadBrokerSheetNy();
+
+  // One-time: Fall 2027 private-room rates with Left/Right differences (from the team's Excel),
+  // 35 East 7th Street excluded and Summer untouched. Runs AFTER statuses load so that any
+  // apartment (or, for 4-bedrooms, any Front/Rear half) that already has an Agreement Issued /
+  // Payment Received room keeps its current Fall rates.
+  try {
+    if (!localStorage.getItem("hc_mig_fall_rates_20261223")) {
+      const NEW_FALL = {"308 East 52nd Street":{"2FL":["2800","2800"],"2FR":["3000","3000"],"2RL":["3000","3000"],"2RR":["2800","2800"],"3FL":["2800","2800"],"3FR":["3000","3000"],"3RL":["3000","3000"],"3RR":["2800","2800"],"4FL":["2800","2800"],"4FR":["3000","3000"],"4RL":["3000","3000"],"4RR":["2800","2800"],"5FL":["2800","2800"],"5FR":["3000","3000"],"5RL":["3000","3000"],"5RR":["2800","2800"],"6FL":["2800","2800"],"6FR":["3000","3000"],"6RL":["3000","3000"],"6RR":["2800","2800"]},"111 East 39th Street":{"1RL":["2650","2650"],"1RR":["2750","2750"],"2FL":["2600","2600"],"2FR":["2800","2800"],"2RL":["2650","2650"],"2RR":["2750","2750"],"3FL":["2600","2600"],"3FR":["2800","2800"],"3RL":["2650","2650"],"3RR":["2750","2750"],"4FL":["2600","2600"],"4FR":["2800","2800"],"4RL":["2600","2600"],"4RR":["2800","2800"],"5FL":["2700","2700"],"5FR":["2700","2700"],"5RL":["2600","2600"],"5RR":["2800","2800"]},"115 East 37th Street":{"3FL":["2750","2750"],"3FR":["2650","2650"],"3RR":["2600","2600"],"3RL":["2800","2800"],"4FL":["2800","2800"],"4FR":["2600","2600"],"4RR":["2800","2800"],"4RL":["2600","2600"],"5FL":["2800","2800"],"5FR":["2600","2600"],"5RR":["2800","2800"],"5RL":["2600","2600"]},"138 East 37th Street":{"1RR":["2600","2600"],"1RL":["2800","2800"],"2FL":["2800","2800"],"2FR":["2600","2600"],"2RR":["2600","2600"],"2RL":["2800","2800"],"3FL":["2800","2800"],"3FR":["2600","2600"],"3RR":["2600","2600"],"3RL":["2800","2800"],"4FL":["2800","2800"],"4FR":["2600","2600"],"4RR":["2600","2600"],"4RL":["2800","2800"],"5FL":["2800","2800"],"5FR":["2600","2600"],"5RR":["2600","2600"],"5RL":["2800","2800"]},"143 East 36th Street":{"1RL":["2700","2700"],"1RR":["2700","2700"],"2FL":["2700","2700"],"2FR":["2700","2700"],"3FL":["2600","2600"],"3RL":["2600","2600"],"3RR":["2600","2600"],"5RL":["2700","2700"],"5RR":["2700","2700"]},"336 East 15th Street":{"2FL":["3250","3250"],"2FR":["3150","3150"],"2RL":["3250","3250"],"2RR":["3150","3150"],"3FL":["3250","3250"],"3FR":["3150","3150"],"3RL":["3250","3250"],"3RR":["3150","3150"],"4FL":["3250","3250"],"4FR":["3150","3150"],"4RL":["3250","3250"],"4RR":["3150","3150"],"5FL":["3250","3250"],"5FR":["3150","3150"],"5RL":["3250","3250"],"5RR":["3150","3150"],"6FL":["3250","3250"],"6FR":["3150","3150"],"6RL":["3250","3250"],"6RR":["3150","3150"]},"85 2nd Avenue":{"3FL":["3000","3000"],"3FR":["3200","3200"],"3RL":["3000","3000"],"3RR":["3200","3200"],"4FL":["3000","3000"],"4FR":["3200","3200"],"4RL":["3000","3000"],"4RR":["3200","3200"],"5FL":["3000","3000"],"5FR":["3200","3200"],"5RL":["3000","3000"],"5RR":["3200","3200"]},"308 West 18th Street":{"1ML":["2700","2700"],"1MR":["2900","2900"],"1RL":["2700","2700"],"1RR":["2900","2900"],"2FL":["2900","2900"],"2FR":["2700","2700"],"2RL":["2700","2700"],"2RR":["2900","2900"],"3FL":["2900","2900"],"3FR":["2700","2700"],"3RL":["2700","2700"],"3RR":["2900","2900"],"4FL":["2900","2900"],"4FR":["2700","2700"],"4RL":["2700","2700"],"4RR":["2900","2900"]},"152 West 15th Street":{"1AL":["2800","2800"],"1AR":["2800","2800"],"2RL":["2900","2900"],"2RR":["2700","2700"],"2FL":["2900","2900"],"2FR":["2700","2700"],"3RL":["2800","2800"],"3RR":["2800","2800"],"3FR":["2900","2900"],"3FL":["2700","2700"]},"230 Sullivan Street":{"1RL":["3200","3200"],"1RR":["3000","3000"],"2FL":["3000","3000"],"2FR":["3200","3200"],"3FL":["3000","3000"],"3FR":["3200","3200"],"3RR":["3200","3200"],"3RL":["3000","3000"],"4FL":["3000","3000"],"4FR":["3200","3200"],"4RL":["3000","3000"],"4RR":["3200","3200"],"5FL":["3000","3000"],"5FR":["3200","3200"],"5RL":["3000","3000"],"5RR":["3200","3200"]},"176 Bleecker Street":{"2FL":["3050","3050"],"2FR":["2950","2950"],"2RL":["3050","3050"],"2RR":["2950","2950"],"3FL":["3050","3050"],"3FR":["2950","2950"],"3RL":["3050","3050"],"3RR":["2950","2950"],"4FL":["3050","3050"],"4FR":["2950","2950"],"4RL":["3050","3050"],"4RR":["2950","2950"],"5FL":["3050","3050"],"5FR":["2950","2950"],"5RL":["3050","3050"],"5RR":["2950","2950"]},"133 West 3rd Street":{"2FL":["3050","3050"],"2FR":["2950","2950"],"2RL":["2950","2950"],"2RR":["3050","3050"],"3FL":["3050","3050"],"3FR":["2950","2950"],"3RL":["2950","2950"],"3RR":["3050","3050"],"4FL":["3050","3050"],"4FR":["2950","2950"],"4RL":["2950","2950"],"4RR":["3050","3050"]},"81 Sullivan Street":{"2FL":["2950","2950"],"2FR":["3050","3050"],"2RL":["3100","3100"],"2RR":["2900","2900"],"3FL":["2950","2950"],"3FR":["3050","3050"],"3RL":["3100","3100"],"3RR":["2900","2900"],"4FL":["2950","3000"],"4FR":["3050","3000"],"4RL":["2900","2900"],"4RR":["3100","3100"],"R1 L":["2300","2300"],"R1 M":["2500","2500"],"R1R":["2400","2400"],"R2L":["2300","2300"],"R2M":["2500","2500"],"R2R":["2400","2400"],"R3L":["2500","2500"],"R3M":["2400","2400"],"R3R":["2300","2300"]}};
+      const lockedSets = [];
+      const stat = (b, room) => { const x = statusStore[b] && statusStore[b].rooms && statusStore[b].rooms[room]; const v = x && x.fall; return (v === "agreement" || v === "sold") ? v : "available"; };
+      Object.keys(NEW_FALL).forEach(b => {
+        const groups = getGroupsForBuilding(b, "fall");
+        const bs = (rateSheetStore[b] = rateSheetStore[b] || {});
+        const rooms = (bs.rooms = bs.rooms || {});
+        const skippedHere = new Set();
+        Object.keys(NEW_FALL[b]).forEach(room => {
+          const g = groups.find(gr => gr.rooms.indexOf(room) !== -1);
+          let set = [room];
+          let locked = false;
+          if (g) {
+            if (isWholeLinked(b, g.groupId, "fall") && statusStore[b].groups[g.groupId].fall.status !== "available") locked = true;
+            set = g.rooms;
+            if (g.category === "private4br") { const pk = room.replace(/[LR]$/i, ""); set = g.rooms.filter(x => x.replace(/[LR]$/i, "") === pk); }
+          }
+          if (set.some(x => stat(b, x) !== "available")) locked = true;
+          if (locked) { skippedHere.add(set.slice().sort().join("+")); return; }
+          rooms[room] = rooms[room] || {};
+          rooms[room].ia_fall = NEW_FALL[b][room][0];
+          rooms[room].fullupfront_fall = NEW_FALL[b][room][1];
+        });
+        skippedHere.forEach(x => lockedSets.push(b + ": " + x));
+      });
+      localStorage.setItem("hc_rate_sheet_v3", JSON.stringify(rateSheetStore));
+      localStorage.setItem("hc_mig_fall_rates_20261223", "1");
+      if (lockedSets.length) setTimeout(() => alert("Fall rates updated. Not changed (agreement issued / paid):\n\n" + lockedSets.join("\n")), 800);
+    }
+  } catch (e) {}
 
   const year = localStorage.getItem("hc_rate_year_v1");
   document.getElementById("rateYear").value = (year !== null && year !== "") ? year : "2027";
