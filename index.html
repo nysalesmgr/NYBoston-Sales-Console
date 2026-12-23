@@ -147,6 +147,10 @@
   /* Freeze the Unit No column while scrolling sideways */
   .rate-table tbody tr > td:first-child { position: sticky; left: 0; z-index: 3; background: #fff; box-shadow: 2px 0 0 var(--border); font-weight: 600; }
   .rate-table thead tr:first-child > th:first-child { position: sticky; left: 0; z-index: 4; background: #f5f5f5; box-shadow: 2px 0 0 var(--border); }
+  .rate-table tbody tr > td:first-child, .rate-table thead tr:first-child > th:first-child { min-width: 76px; max-width: 76px; width: 76px; box-sizing: border-box; }
+  /* Category column frozen next to Unit No */
+  .rate-table tbody tr > td:nth-child(2) { position: sticky; left: 76px; z-index: 3; background: #fff; box-shadow: 2px 0 0 var(--border); min-width: 150px; max-width: 170px; white-space: normal; box-sizing: border-box; }
+  .rate-table thead tr:first-child > th:nth-child(2) { position: sticky; left: 76px; z-index: 4; background: #f5f5f5; box-shadow: 2px 0 0 var(--border); min-width: 150px; max-width: 170px; box-sizing: border-box; }
   .rate-table td.rs-na { color: var(--text-secondary); text-align: center; }
   .rate-table .rs-group-display { display: inline-block; min-width: 72px; padding: 6px 8px; font-variant-numeric: tabular-nums; color: var(--text-secondary); background: #EEECEA; border: 1px solid var(--border); border-radius: var(--radius-sm); box-sizing: border-box; text-align: center; }
   .rate-table td:has(.rs-group-display) { text-align: center; }
@@ -294,7 +298,7 @@
     .rate-sheet-page { padding: 1rem; }
     .pin-gate, .unlocked-row { flex-direction: column; align-items: flex-start; }
     .rate-table thead { display: none; }
-    .rate-table tbody tr > td:first-child { position: static; box-shadow: none; background: transparent; }
+    .rate-table tbody tr > td:first-child, .rate-table tbody tr > td:nth-child(2), .rate-table thead tr:first-child > th:first-child, .rate-table thead tr:first-child > th:nth-child(2) { position: static; box-shadow: none; background: transparent; min-width: 0; max-width: none; width: 100%; }
     .rate-table, .rate-table tbody, .rate-table tr, .rate-table td { display: block; width: 100%; }
     .rate-table tr { border: 1px solid var(--border); border-radius: var(--radius-sm); margin-bottom: 10px; padding: 6px; }
     .rate-table td { border: none; padding: 6px 4px; }
