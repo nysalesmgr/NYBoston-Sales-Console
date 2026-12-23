@@ -5200,7 +5200,8 @@ function getNyUnitLink(building, room, kind) {
 // { [building]: { [apartment/room code as quoted, e.g. "1A", "2", "2F"]: { videoTour?, infoPack? } } }
 const NY_FALL_LINK_OVERRIDES = {
   "35 East 7th Street": {
-    // "1A": { infoPack: "…" },   // Fall 3B2B (1AL + 1AR + 1BR)
+    "1A": { infoPack: "https://canva.link/2j2j5s6etayi6xu" },   // Fall 3B2B (1AL + 1AR + 1BR); Summer 1A keeps its own link
+    "1C": { infoPack: "https://canva.link/zkxlpwma95ul2yu" },   // Fall 1 Bedroom (Summer Studio keeps its own link)
   },
 };
 function getQuoteLinks(target, season) {
