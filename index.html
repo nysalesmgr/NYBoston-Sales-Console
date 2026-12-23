@@ -2255,10 +2255,8 @@ const FALL_LAYOUT = {
     },
   },
 };
-// Floors 1–4 at 35 East 7th: Summer = two 2-bedrooms (F pair + M pair); Fall = one 4-bedroom.
-[1, 2, 3, 4].forEach(f => ["FL", "FR", "ML", "MR"].forEach(sfx => {
-  FALL_LAYOUT["35 East 7th Street"].rooms[f + sfx] = { category: "private4br", groupId: "35 East 7th Street|" + f + "FL" };
-}));
+// 35 East 7th floors 1–4 stay two 2-bedrooms in Fall too (their rooms only share one gender — see onRoomGenderChange).
+
 function hasSeasonLayout(building) { return !!FALL_LAYOUT[building]; }
 // Adjusts an Apartment Details / Recap NY target to the season's layout (see FALL_LAYOUT).
 // Returns the target unchanged (Summer or no override), a modified copy, or { error }.
@@ -2586,7 +2584,7 @@ function buildGenderCellHtml(building, u, season) {
   u = layoutUnit(u, season);
   const label = season ? (season === "summer" ? "Summer Gender" : "Fall Gender") : "Gender";
   const seasonCls = season ? ` season-cell-${season}` : "";
-  const linkedStudio = building === "35 East 7th Street" && /^[1-4]R$/.test(u.room);   // Studio shares its floor's gender
+  const linkedStudio = building === "35 East 7th Street" && season === "fall" && /^[1-4]R$/.test(u.room);   // Studio shares its floor's gender
   if (!u.groupId && !linkedStudio) return `<td data-label="${label}" class="rs-na${seasonCls}">&mdash;</td>`;
   const gender = getRoomGender(building, u.room, season);
   const seasonAttr = season ? ` data-season="${season}"` : "";
@@ -2620,8 +2618,8 @@ function onRoomGenderChange(selectEl) {
   const groupsFn = isBoston ? getBostonGroupsForBuilding : getGroupsForBuilding;
   const group = (isBoston ? groupsFn(building) : groupsFn(building, season || "summer")).find(g => g.rooms.includes(room));
   let linked = group ? group.rooms.slice() : [room];
-  // 35 East 7th Street: every Front/Middle bedroom plus the Studio (1R–4R) on floors 1–4 is one same-gender set.
-  if (building === "35 East 7th Street" && (/^[1-4][FM][LR]$/.test(room) || /^[1-4]R$/.test(room))) {
+  // 35 East 7th Street (FALL only): every Front/Middle bedroom plus the Studio (1R–4R) on floors 1–4 is one same-gender set.
+  if (building === "35 East 7th Street" && season === "fall" && (/^[1-4][FM][LR]$/.test(room) || /^[1-4]R$/.test(room))) {
     const fl = room.charAt(0);
     ["FL", "FR", "ML", "MR", "R"].forEach(sfx => { if (linked.indexOf(fl + sfx) === -1) linked.push(fl + sfx); });   // 4 bedrooms + the floor's Studio
   }
@@ -5223,6 +5221,11 @@ function getNyUnitLink(building, room, kind) {
 const NY_FALL_LINK_OVERRIDES = {
   "35 East 7th Street": {
     "1A": { infoPack: "https://canva.link/2j2j5s6etayi6xu" },   // Fall 3B2B (1AL + 1AR + 1BR); Summer 1A keeps its own link
+    // Front stack (Fall): new interior
+    "1F": { infoPack: "https://canva.link/3q0h6zderapnu1h" },
+    "2F": { infoPack: "https://canva.link/c6wac18wys2s0ii" },
+    "3F": { infoPack: "https://canva.link/c6wac18wys2s0ii" },
+    "4F": { infoPack: "https://canva.link/c6wac18wys2s0ii" },
     "1C": { infoPack: "https://canva.link/zkxlpwma95ul2yu" },   // Fall 1 Bedroom (Summer Studio keeps its own link)
   },
 };
