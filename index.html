@@ -2225,10 +2225,15 @@ const FALL_LAYOUT = {
     },
   },
 };
+// Floors 1–4 at 35 East 7th: Summer = two 2-bedrooms (F pair + M pair); Fall = one 4-bedroom.
+[1, 2, 3, 4].forEach(f => ["FL", "FR", "ML", "MR"].forEach(sfx => {
+  FALL_LAYOUT["35 East 7th Street"].rooms[f + sfx] = { category: "private4br", groupId: "35 East 7th Street|" + f + "FL" };
+}));
 function hasSeasonLayout(building) { return !!FALL_LAYOUT[building]; }
 // Adjusts an Apartment Details / Recap NY target to the season's layout (see FALL_LAYOUT).
 // Returns the target unchanged (Summer or no override), a modified copy, or { error }.
 function applySeasonLayout(target, season) {
+  if (target && target.fallOnlyWhole && season !== "fall") return { error: "Apt " + target.room + " is a 4-Bedroom in Fall only. For Summer, quote Apt " + target.room + "F or " + target.room + "M (2-bedroom)." };
   if (!target || target.isBoston || season !== "fall" || !hasSeasonLayout(target.building)) return target;
   const f = FALL_LAYOUT[target.building];
   if (target.isGroup) return target;                       // recap whole-apartment groups are built from the season's own groups
@@ -2241,6 +2246,11 @@ function applySeasonLayout(target, season) {
     }
     const eff = layoutUnit(u, "fall");
     const grp = getGroupsForBuilding(target.building, "fall").find(g => g.groupId === eff.groupId);
+    // Fall 4-bedroom floor quoted by half ("35 2F" / "35 2M"): the two-bedroom half of the floor.
+    if (grp && grp.category === "private4br" && /^\d[FM]$/i.test(target.room)) {
+      const half = grp.rooms.filter(x => x.toUpperCase().startsWith(target.room.toUpperCase()));
+      if (half.length === 2) return Object.assign({}, target, { unit: layoutUnit(UNITS.find(x => x.building === target.building && x.room === half[0]), "fall"), category: "private4br", halfRooms: half });
+    }
     const anchorPair = grp ? grp.groupId.split("|")[1].replace(/[LR]$/i, "").replace(/\s+/g, "") : null;
     if (grp && anchorPair && anchorPair !== target.room && !target.halfRooms && !/^\d$/.test(target.room)) {
       return { error: "Apt " + target.room + " isn't offered in Fall. The Fall apartment is Apt " + anchorPair + " (" + grp.rooms.join(" + ") + ")." };
@@ -2578,11 +2588,13 @@ function onRoomGenderChange(selectEl) {
   const isBoston = BOSTON_BUILDINGS.includes(building);
   const groupsFn = isBoston ? getBostonGroupsForBuilding : getGroupsForBuilding;
   const group = (isBoston ? groupsFn(building) : groupsFn(building, season || "summer")).find(g => g.rooms.includes(room));
-  if (group) {
-    group.rooms.forEach(r => setRoomGender(building, r, value, season));
-  } else {
-    setRoomGender(building, room, value, season);
+  let linked = group ? group.rooms.slice() : [room];
+  // 35 East 7th Street: every Front/Middle bedroom plus the Studio (1R–4R) on floors 1–4 is one same-gender set.
+  if (building === "35 East 7th Street" && (/^[1-4][FM][LR]$/.test(room) || /^[1-4]R$/.test(room))) {
+    const fl = room.charAt(0);
+    ["FL", "FR", "ML", "MR", "R"].forEach(sfx => { if (linked.indexOf(fl + sfx) === -1) linked.push(fl + sfx); });   // 4 bedrooms + the floor's Studio
   }
+  linked.forEach(r => setRoomGender(building, r, value, season));
   saveGenderStore();
   // Full re-render is the simplest way to keep the badge + select in sync —
   // preserve which cards were expanded first, same trick toggleAmenityColumns
@@ -5356,6 +5368,12 @@ function resolveQuoteApartment(query) {
         const pair = anchors[0].split("|")[1].replace(/[LR]$/i, "").replace(/\s+/g, "");
         const m2 = UNITS.find(u => u.building === building && u.groupId === anchors[0]);
         if (m2) return { isGroup: false, building, room: roomPart, category: m2.category, unit: m2, isPairDefault: true, isBoston: false };   // whole apartment on that floor, shown as "Apt 4"
+      }
+      // Buildings whose Fall layout merges a floor into one apartment (35 East 7th: floors 1–4 are 4-bedrooms in Fall).
+      const fl = FALL_LAYOUT[building];
+      if (fl && fl.rooms[roomPart + "FL"] && fl.rooms[roomPart + "FL"].category === "private4br") {
+        const m3 = UNITS.find(u => u.building === building && u.room === roomPart + "FL");
+        if (m3) return { isGroup: false, building, room: roomPart, category: "private4br", unit: m3, isPairDefault: true, fallOnlyWhole: true, isBoston: false };
       }
     }
     if (/^[A-Z0-9]{2,3}$/.test(roomPart)) {
