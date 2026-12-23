@@ -1530,10 +1530,22 @@ function buildNyBrokerData() {
   BUILDINGS.forEach(b => { if (!ordered.includes(b)) ordered.push(b); });
   ordered.forEach(building => {
     const units = [];
+    // A full set (every room of the apartment — or the single unit itself) that is Agreement Issued /
+    // Payment Received is removed from the broker sheet. A partly-taken apartment stays listed.
+    const fallGroups = getGroupsForBuilding(building, "fall");
+    const setTaken = u => {
+      const g = u.groupId ? fallGroups.find(gr => gr.groupId === u.groupId) : null;
+      const rms = g ? g.rooms : [u.room];
+      return rms.every(r => {
+        const ru = getRoomsForBuilding(building).find(x => x.room === r);
+        return ru && getRoomSeasonStatus(building, ru, "fall") !== "available";
+      });
+    };
     getRoomsForBuilding(building).forEach(u0 => {
       if (!isOfferedIn(u0, "fall")) return;
       const u = layoutUnit(u0, "fall");
       if (!isInBrokerSheetNy(building, u.room)) return;
+      if (setTaken(u)) return;
       const anchor = getAnchorUnit(u);
       const full = num(getFullUpfrontRate(building, u.room, "fall"));
       const groupFull = u.groupId ? num(getGroupFullUpfrontRate(building, u.groupId, "fall")) : null;
@@ -1578,8 +1590,18 @@ function buildBostonBrokerData() {
   const buildings = [];
   BOSTON_BUILDINGS.forEach(building => {
     const units = [];
+    const bGroups = getBostonGroupsForBuilding(building);
+    const bSetTaken = u => {
+      const g = u.groupId ? bGroups.find(gr => gr.groupId === u.groupId) : null;
+      const rms = g ? g.rooms : [u.room];
+      return rms.every(r => {
+        const ru = getRoomsForBoston(building).find(x => x.room === r);
+        return ru && getBostonRoomStatus(building, ru) !== "available";
+      });
+    };
     getRoomsForBoston(building).forEach(u => {
       if (!isInBrokerSheetBoston(building, u.room)) return;
+      if (bSetTaken(u)) return;
       const anchor = u.groupId ? (BOSTON_UNITS.find(x => x.building === building && x.groupId === u.groupId && x.groupRate !== undefined) || u) : u;
       const full = num(bostonEffectiveFullUpfront(building, u.room));
       const groupFull = u.groupId ? num(bostonEffectiveGroupFullUpfront(building, u.groupId)) : null;
