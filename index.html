@@ -2556,7 +2556,8 @@ function buildGenderCellHtml(building, u, season) {
   u = layoutUnit(u, season);
   const label = season ? (season === "summer" ? "Summer Gender" : "Fall Gender") : "Gender";
   const seasonCls = season ? ` season-cell-${season}` : "";
-  if (!u.groupId) return `<td data-label="${label}" class="rs-na${seasonCls}">&mdash;</td>`;
+  const linkedStudio = building === "35 East 7th Street" && /^[1-4]R$/.test(u.room);   // Studio shares its floor's gender
+  if (!u.groupId && !linkedStudio) return `<td data-label="${label}" class="rs-na${seasonCls}">&mdash;</td>`;
   const gender = getRoomGender(building, u.room, season);
   const seasonAttr = season ? ` data-season="${season}"` : "";
   // Gender is intentionally NOT gated by the Rate Sheet PIN (no "rs-editable"
