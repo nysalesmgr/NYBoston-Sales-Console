@@ -1920,6 +1920,7 @@ async function teamSyncInit() {
         tsApplyToLocal(rv.data); tsWriteBase(rv.data); _ts.ver = rv.ver;
         try { localStorage.setItem("hc_mig_excel_rates_20261202b", "1"); } catch (e) {}   // joined the team: skip the one-time Excel load
         try { localStorage.setItem("hc_mig_fall_rates_20261223", "1"); } catch (e) {}
+        try { localStorage.setItem("hc_mig_35e7_lr_rates_20261224", "1"); } catch (e) {}
         teamSyncRefreshUI();
       }
     } else {
@@ -3417,6 +3418,31 @@ function loadRateSheet() {
       localStorage.setItem("hc_rate_sheet_v3", JSON.stringify(rateSheetStore));
       localStorage.setItem("hc_mig_fall_rates_20261223", "1");
       if (lockedSets.length) setTimeout(() => alert("Fall rates updated. Not changed (agreement issued / paid):\n\n" + lockedSets.join("\n")), 800);
+    }
+  } catch (e) {}
+
+  // One-time: 35 East 7th Street floors 1–4 Fall private-room rates with Left/Right differences:
+  // F stack Left $3,050 / Right $2,950; M stack Left $2,950 / Right $3,050. Fall only. A pair with a room
+  // already Agreement Issued / Payment Received is left alone.
+  try {
+    if (!localStorage.getItem("hc_mig_35e7_lr_rates_20261224")) {
+      const B = "35 East 7th Street";
+      const bs = (rateSheetStore[B] = rateSheetStore[B] || {});
+      const rooms = (bs.rooms = bs.rooms || {});
+      const stat = r => { const x = statusStore[B] && statusStore[B].rooms && statusStore[B].rooms[r]; const v = x && x.fall; return (v === "agreement" || v === "sold") ? v : "available"; };
+      const skipped = [];
+      [1, 2, 3, 4].forEach(f => {
+        [["F", "3050", "2950"], ["M", "2950", "3050"]].forEach(([stk, left, right]) => {
+          const pair = [f + stk + "L", f + stk + "R"];
+          const g = getGroupsForBuilding(B, "fall").find(gr => gr.rooms.indexOf(pair[0]) !== -1);
+          const locked = pair.some(r => stat(r) !== "available") || (g && isWholeLinked(B, g.groupId, "fall") && statusStore[B].groups[g.groupId].fall.status !== "available");
+          if (locked) { skipped.push(pair.join("+")); return; }
+          [[pair[0], left], [pair[1], right]].forEach(([r, v]) => { rooms[r] = rooms[r] || {}; rooms[r].ia_fall = v; rooms[r].fullupfront_fall = v; });
+        });
+      });
+      localStorage.setItem("hc_rate_sheet_v3", JSON.stringify(rateSheetStore));
+      localStorage.setItem("hc_mig_35e7_lr_rates_20261224", "1");
+      if (skipped.length) setTimeout(() => alert("35 East 7th Fall Left/Right rates updated. Not changed (agreement issued / paid):\n\n" + skipped.join("\n")), 1200);
     }
   } catch (e) {}
 
