@@ -1555,7 +1555,7 @@ function buildNyBrokerData() {
         categoryLabel: CATEGORY_LABELS[u.category] || u.category,
         layout: (u.layoutRaw && u.layoutRaw !== "(same as above)") ? u.layoutRaw : (anchor && anchor.layoutRaw) || "",
         groupId: u.groupId || null,
-        gender: (() => { const g = u.groupId ? getRoomGender(building, u.room, "fall") : ""; return g === "M" ? "Male" : g === "F" ? "Female" : ""; })(),
+        gender: (() => { const g = (u.groupId || (building === "35 East 7th Street" && /^[1-4]R$/.test(u.room))) ? getRoomGender(building, u.room, "fall") : ""; return g === "M" ? "Male" : g === "F" ? "Female" : ""; })(),
         status: getRoomSeasonStatus(building, u, "fall"),
         opt1: full === null ? null : full + 500,
         opt2: full === null ? null : full + 200,
@@ -3386,6 +3386,21 @@ function loadRateSheet() {
   loadRoomStatus();
   loadGenderStore();
   loadBrokerSheetNy();
+  // 35 East 7th (Fall): each floor shares one gender. If a floor already has a gender on some rooms
+  // (set back when the pairs were separate) and the rest are blank, spread it across the whole floor.
+  try {
+    const B35 = "35 East 7th Street";
+    let changed = false;
+    [1, 2, 3, 4].forEach(f => {
+      const rms = ["FL", "FR", "ML", "MR", "R"].map(x => f + x);
+      const vals = Array.from(new Set(rms.map(r => getRoomGender(B35, r, "fall")).filter(Boolean)));
+      if (vals.length === 1 && rms.some(r => !getRoomGender(B35, r, "fall"))) {
+        rms.forEach(r => setRoomGender(B35, r, vals[0], "fall"));
+        changed = true;
+      }
+    });
+    if (changed) saveGenderStore();
+  } catch (e) {}
 
   // One-time: Fall 2027 private-room rates with Left/Right differences (from the team's Excel),
   // 35 East 7th Street excluded and Summer untouched. Runs AFTER statuses load so that any
