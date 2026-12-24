@@ -2256,7 +2256,10 @@ const FALL_LAYOUT = {
     },
   },
 };
-// 35 East 7th floors 1–4 stay two 2-bedrooms in Fall too (their rooms only share one gender — see onRoomGenderChange).
+// Floors 1–4 at 35 East 7th: Summer = two 2-bedrooms (F pair + M pair); Fall = one 4B2B (4-bedroom).
+[1, 2, 3, 4].forEach(f => ["FL", "FR", "ML", "MR"].forEach(sfx => {
+  FALL_LAYOUT["35 East 7th Street"].rooms[f + sfx] = { category: "private4br", groupId: "35 East 7th Street|" + f + "FL" };
+}));
 
 function hasSeasonLayout(building) { return !!FALL_LAYOUT[building]; }
 // Adjusts an Apartment Details / Recap NY target to the season's layout (see FALL_LAYOUT).
@@ -5265,7 +5268,12 @@ function getQuoteLinks(target, season) {
   if (season !== "fall" || !target || target.isBoston) return base;
   const room = target.isGroup ? target.groupId.split("|")[1] : target.room;
   const ov = NY_FALL_LINK_OVERRIDES[target.building];
-  const o = ov && (ov[room] || ov[String(room).replace(/[LR]$/i, "")]);
+  let o = ov && (ov[room] || ov[String(room).replace(/[LR]$/i, "")]);
+  if (!o && ov && target.unit) {
+    // Whole Fall 4-bedroom floor ("35 2"): use its Front stack (anchor pair) Fall info pack.
+    const gid = layoutUnit(target.unit, "fall").groupId;
+    if (gid) o = ov[gid.split("|")[1].replace(/[LR]$/i, "")];
+  }
   if (!o) return base;
   return { video: o.videoTour || base.video, infoPack: o.infoPack || base.infoPack };
 }
