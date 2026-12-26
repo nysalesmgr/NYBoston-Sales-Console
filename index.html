@@ -344,6 +344,7 @@
     <button class="tab-btn" id="tabBtnRecap" onclick="switchTab('recap')">Recap Generator</button>
     <button class="tab-btn" id="tabBtnDorm" onclick="switchTab('dorm')">Dorm vs Heritage NY</button>
     <button class="tab-btn" id="tabBtnShorten" onclick="switchTab('shorten')">Dynamic Pricing</button>
+    <button class="tab-btn" id="tabBtnBroker" onclick="switchTab('broker')">Broker Access</button>
   </div>
   <div class="header-stats">
     <div class="occ-badge">
@@ -537,6 +538,31 @@
   </div>
 </div>
 
+<div id="brokerTab" class="tab-panel">
+<div class="page sh-page">
+  <div class="panel">
+    <div class="panel-head"><div class="panel-icon">&#128272;</div><h2>Broker access</h2></div>
+    <div class="panel-body">
+      <div id="baGate">
+        <div class="internal-note" style="margin:0 0 12px;">Enter the PIN to see who has opened the broker pages.</div>
+        <div class="form-group"><label for="baPin">PIN</label><input type="password" id="baPin" onkeydown="if(event.key==='Enter')baUnlock()"></div>
+        <button type="button" class="tbtn" onclick="baUnlock()">Unlock</button>
+        <div id="baPinErr" style="color:#b42318;font-size:13px;margin-top:6px;"></div>
+      </div>
+      <div id="baBody" style="display:none;">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+          <select id="baPage" onchange="baRender()"><option value="">All pages</option><option value="ny">NY</option><option value="boston">Boston</option></select>
+          <select id="baRange" onchange="baRender()"><option value="30">Last 30 days</option><option value="7">Last 7 days</option><option value="0">All time</option></select>
+          <button type="button" class="tbtn" onclick="baLoad()">Refresh</button>
+        </div>
+        <div id="baStats" style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:12px;"></div>
+        <div id="baTable" style="overflow-x:auto;"></div>
+        <div class="internal-note" style="margin:12px 0 0;">Emails are as typed by the broker; they are not verified.</div>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
 <div id="shortenTab" class="tab-panel">
 <div class="page sh-page">
   <div class="panel">
@@ -790,6 +816,15 @@
         <div class="form-group">
           <label>Bank fee (auto)</label>
           <input type="number" id="bankFee" readonly tabindex="-1">
+        </div>
+
+        <div class="form-group" id="optionFeeGroup">
+          <label for="optionFeeMonths">Option fee (Fall, Option 3 only)</label>
+          <select id="optionFeeMonths" onchange="autoGenerate()">
+            <option value="0">None (pay in full at signing)</option>
+            <option value="1">1 month option fee</option>
+            <option value="2">2 months option fee</option>
+          </select>
         </div>
 
       </div>
@@ -3511,12 +3546,63 @@ function switchTab(name) {
   document.getElementById("dormTab").className = "tab-panel" + (name === "dorm" ? " active" : "");
   document.getElementById("shortenTab").className = "tab-panel" + (name === "shorten" ? " active" : "");
   document.getElementById("tabBtnShorten").className = "tab-btn" + (name === "shorten" ? " active" : "");
+  document.getElementById("brokerTab").className = "tab-panel" + (name === "broker" ? " active" : "");
+  document.getElementById("tabBtnBroker").className = "tab-btn" + (name === "broker" ? " active" : "");
+  if (name === "broker" && baUnlocked) baLoad();
   document.getElementById("tabBtnDorm").className = "tab-btn" + (name === "dorm" ? " active" : "");
   document.getElementById("tabBtnRecap").className = "tab-btn" + (name === "recap" ? " active" : "");
   document.getElementById("tabBtnRateSheet").className = "tab-btn" + (name === "ratesheet" ? " active" : "");
   document.getElementById("tabBtnQuote").className = "tab-btn" + (name === "quote" ? " active" : "");
 }
 
+
+// ── BROKER ACCESS (who has opened the broker pages; PIN-gated) ──
+let baUnlocked = false, baRows = [];
+function baUnlock() {
+  const i = document.getElementById("baPin");
+  if (i.value === RATE_SHEET_PIN) {
+    baUnlocked = true;
+    document.getElementById("baGate").style.display = "none";
+    document.getElementById("baBody").style.display = "block";
+    document.getElementById("baPinErr").textContent = "";
+    baLoad();
+  } else { document.getElementById("baPinErr").textContent = "Incorrect PIN"; }
+  i.value = "";
+}
+async function baLoad() {
+  const t = document.getElementById("baTable");
+  t.textContent = "Loading…";
+  try {
+    const r = await fetch(TEAM_SB_URL + "/rest/v1/hc_broker_access?select=email,company,page,ts&order=ts.desc&limit=5000", { headers: tsH() });
+    if (!r.ok) { t.textContent = r.status === 404 ? "Setup needed: run Supabase_setup_broker_access.sql once in Supabase." : "Could not load (" + r.status + ")."; return; }
+    baRows = await r.json();
+    baRender();
+  } catch (e) { t.textContent = "Could not load. Check your connection."; }
+}
+function baEsc(x) { return String(x == null ? "" : x).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+function baRender() {
+  const pg = document.getElementById("baPage").value;
+  const days = parseInt(document.getElementById("baRange").value, 10);
+  const since = days ? Date.now() - days * 86400000 : 0;
+  const by = {};
+  baRows.forEach(r => {
+    const ts = new Date(r.ts).getTime();
+    if (ts < since || (pg && r.page !== pg)) return;
+    const k = (r.email || "").toLowerCase() + "|" + r.page;
+    const o = by[k] || (by[k] = { email: (r.email || "").toLowerCase(), company: r.company || "", page: r.page, n: 0, last: 0 });
+    o.n++; if (ts > o.last) o.last = ts;
+  });
+  const list = Object.values(by).sort((a, b) => b.last - a.last);
+  const emails = new Set(list.map(x => x.email)), cos = new Set(list.map(x => x.company));
+  const wk = list.filter(x => x.last >= Date.now() - 7 * 86400000).length;
+  const card = (l, v) => `<div style="background:#f5f5f5;border-radius:8px;padding:10px 14px;min-width:110px;"><div style="font-size:12px;color:#666;">${l}</div><div style="font-size:22px;font-weight:600;">${v}</div></div>`;
+  document.getElementById("baStats").innerHTML = card("Brokers", emails.size) + card("Companies", cos.size) + card("Active last 7 days", wk);
+  const fmt = ms => { const d = new Date(ms), n = new Date(); const same = d.toDateString() === n.toDateString(); return same ? "Today " + d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : d.toLocaleDateString([], { month: "short", day: "numeric" }) + " " + d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); };
+  document.getElementById("baTable").innerHTML = list.length
+    ? `<table class="rate-table"><thead><tr><th>Email</th><th>Company</th><th>Page</th><th>Visits</th><th>Last seen</th></tr></thead><tbody>` +
+      list.map(x => `<tr><td>${baEsc(x.email)}</td><td>${baEsc(x.company)}</td><td>${x.page === "ny" ? "NY" : "Boston"}</td><td>${x.n}</td><td>${fmt(x.last)}</td></tr>`).join("") + `</tbody></table>`
+    : "No sign-ins in this range.";
+}
 
 // ── EARLY MOVE-OUT CALCULATOR (revenue-neutral new monthly rate) ──
 let _shText = "";
@@ -3889,7 +3975,7 @@ ${opt3label}${opt3mark}
   return block;
 }
 
-function buildFull(moveIn, moveOut, r1, r2, r3, bankFee, dep, clean, chosenOpt, isSummer, headerSuffix, notice) {
+function buildFull(moveIn, moveOut, r1, r2, r3, bankFee, dep, clean, chosenOpt, isSummer, headerSuffix, notice, optFeeMonths) {
   const summary = optionSummaryBlock(r1,r2,r3,chosenOpt,isSummer,headerSuffix);
   const opt3label = isSummer ? "OPTION 2" : "OPTION 3";
   let bd = "";
@@ -3955,6 +4041,29 @@ Total Amount Due (2nd instalment): ${money(d2)}`;
   if (chosenOpt===3) {
     const {lines,total}=buildBreakdown(moveIn,moveOut,r3);
     const due=Math.round((total+bankFee+dep)*100)/100;
+    const ofm = (!isSummer && optFeeMonths > 0) ? optFeeMonths : 0;
+    if (ofm) {
+      // Fall Option 3 with an option fee: first stub + N full months + bank fee now; the balance (incl. security deposit) later.
+      const k = Math.min(lines.length, (moveIn.getDate()!==1 ? 1 : 0) + ofm);
+      const ol = lines.slice(0,k), bl = lines.slice(k);
+      const optSub = Math.round(ol.reduce((a,l)=>a+l.amount,0)*100)/100;
+      const optDue = Math.round((optSub+bankFee)*100)/100;
+      const balRent = Math.round(bl.reduce((a,l)=>a+l.amount,0)*100)/100;
+      const balDue = Math.round((balRent+dep)*100)/100;
+      bd = `\n─────────────────────────────────────────
+${opt3label} — Pricing breakdown
+
+Under this rate of ${money(r3)} per month, we will require the full rental payment in addition to the security deposit (equivalent to 1 month's rental). To secure the booking, an option fee of ${ofm>1 ? ofm+" months'" : "1 month's"} rent is payable first, with the balance payment (including the security deposit) to follow.
+
+Option fee:
+${ol.map(l=>"• "+l.label+" : "+money(l.amount)).join("\n")}
+• Bank fee: ${money(bankFee)}
+Option fee due: ${money(optDue)} (Due two days after issue of License Agreement)
+
+Balance payment:
+${bl.map(l=>"• "+l.label+" : "+money(l.amount)).join("\n")}${bl.length?"\n":""}• Security deposit: ${money(dep)} (Assuming that there are no missing items and/or damages in the apartment, we will refund the deposit at the end of your stay, after deducting a mandatory exit cleaning fee of ${money(clean)})
+Balance payment due: ${money(balDue)}`;
+    } else
     bd = `\n─────────────────────────────────────────
 ${opt3label} — Pricing breakdown
 
@@ -4085,7 +4194,7 @@ function autoGenerate() {
   const withDetails = t => aptDetails ? aptDetails + "\n\n" + t : t;
   outputs[1]=withDetails(buildFull(moveIn,moveOut,r1,r2,r3,bankFee,dep1,clean,1,isSummer,headerSuffix,target.isBoston ? "" : NY_RECAP_NOTICE));
   outputs[2]=withDetails(buildFull(moveIn,moveOut,r1,r2,r3,bankFee,dep2,clean,2,isSummer,headerSuffix,target.isBoston ? "" : NY_RECAP_NOTICE));
-  outputs[3]=withDetails(buildFull(moveIn,moveOut,r1,r2,r3,bankFee,dep3,clean,3,isSummer,headerSuffix,target.isBoston ? "" : NY_RECAP_NOTICE));
+  outputs[3]=withDetails(buildFull(moveIn,moveOut,r1,r2,r3,bankFee,dep3,clean,3,isSummer,headerSuffix,target.isBoston ? "" : NY_RECAP_NOTICE,target.isBoston ? 0 : parseInt((document.getElementById("optionFeeMonths")||{}).value||"0",10)));
 
   const t1=Math.round((buildBreakdown(moveIn,moveOut,r1).total+bankFee+dep1)*100)/100;
   const t3=Math.round((buildBreakdown(moveIn,moveOut,r3).total+bankFee+dep3)*100)/100;
@@ -5057,7 +5166,7 @@ const NY_UNIT_LINKS = {
     "4M": { videoTour: "https://www.canva.com/design/DAG2qnmQSZA/dX4jn4pc6I2F3x_5KNr-SA/watch?utm_content=DAG2qnmQSZA&utm_campaign=designshare&utm_medium=link2&utm_source=uniquelinks&utlId=h92ee4b980f", infoPack: "https://canva.link/1vy1khuhp1u5gfw" },
   },
   "152 West 15th Street": {
-    "1A": { videoTour: "https://www.canva.com/design/DAG_rQKjivo/J_FL4oJFZwyKnW7vu9deIA/watch?utm_content=DAG_rQKjivo&utm_campaign=designshare&utm_medium=link2&utm_source=uniquelinks&utlId=h59166b1ac8", infoPack: "https://canva.link/mua2b04wgt8gohw" },
+    "1A": { videoTour: "https://canva.link/n1rrqoqof8mbtsa", infoPack: "https://canva.link/mua2b04wgt8gohw" },
     "1B": { videoTour: "https://www.canva.com/design/DAG_rQKjivo/J_FL4oJFZwyKnW7vu9deIA/watch?utm_content=DAG_rQKjivo&utm_campaign=designshare&utm_medium=link2&utm_source=uniquelinks&utlId=h59166b1ac8", infoPack: "https://canva.link/5nr6r5nnwmuml7s" },
     "1R": { videoTour: "https://canva.link/rvmfm5qfp6jpsd7", infoPack: "https://canva.link/uzogqejotxrilo3" },
     "1F": { videoTour: "https://canva.link/yf78kpz7uw74khq", infoPack: "https://canva.link/33i1ajxt5fuu2ax" },
