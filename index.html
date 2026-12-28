@@ -1565,15 +1565,15 @@ function buildNyBrokerData() {
   BUILDINGS.forEach(b => { if (!ordered.includes(b)) ordered.push(b); });
   ordered.forEach(building => {
     const units = [];
-    // A full set (every room of the apartment — or the single unit itself) that is Agreement Issued /
-    // Payment Received is removed from the broker sheet. A partly-taken apartment stays listed.
+    // A full set (every room of the apartment — or the single unit itself) that is Payment Received (sold)
+    // is removed from the broker sheet. Agreement Issued units stay listed, flagged in red. A partly-taken apartment stays listed.
     const fallGroups = getGroupsForBuilding(building, "fall");
     const setTaken = u => {
       const g = u.groupId ? fallGroups.find(gr => gr.groupId === u.groupId) : null;
       const rms = g ? g.rooms : [u.room];
       return rms.every(r => {
         const ru = getRoomsForBuilding(building).find(x => x.room === r);
-        return ru && getRoomSeasonStatus(building, ru, "fall") !== "available";
+        return ru && getRoomSeasonStatus(building, ru, "fall") === "sold";
       });
     };
     getRoomsForBuilding(building).forEach(u0 => {
@@ -1631,7 +1631,7 @@ function buildBostonBrokerData() {
       const rms = g ? g.rooms : [u.room];
       return rms.every(r => {
         const ru = getRoomsForBoston(building).find(x => x.room === r);
-        return ru && getBostonRoomStatus(building, ru) !== "available";
+        return ru && getBostonRoomStatus(building, ru) === "sold";
       });
     };
     getRoomsForBoston(building).forEach(u => {
