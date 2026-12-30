@@ -4038,9 +4038,9 @@ Subsequent monthly payments (automatically deducted from one authorised bank acc
 ${rest.map(l=>"• "+l.label+" : "+money(l.amount)).join("\n")}
 Total of subsequent monthly payments: ${money(restTotal)}
 
-Total rental for the full stay: ${money(fullTotal)}` : `
+Total payable for the full stay (incl. bank fee and security deposit): ${money(Math.round((due+restTotal)*100)/100)}` : `
 
-Total rental for the full stay: ${money(fullTotal)}`;
+Total payable for the full stay (incl. bank fee and security deposit): ${money(due)}`;
     bd = `\n─────────────────────────────────────────
 OPTION 1 — Pricing breakdown
 
